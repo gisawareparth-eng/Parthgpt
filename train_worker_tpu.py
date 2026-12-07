@@ -18,6 +18,7 @@ import argparse
 import contextlib
 import json
 import math
+import os
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -388,6 +389,7 @@ def _run_training_core(
 
             sync_barrier(f"post_save_{step_done}")
 
+        logged_loss_count = 0
         for step in range(start_global_step, total_steps):
             lr = _cosine_lr(
                 step=step,
@@ -400,7 +402,7 @@ def _run_training_core(
                 group["lr"] = lr
 
             optimizer.zero_grad(set_to_none=True)
-            step_loss_val = 0.0
+            loss_accum_t: Optional[torch.Tensor] = None
 
             for _ in range(grad_accum):
                 x, y = data_iter.next_batch()
@@ -419,24 +421,34 @@ def _run_training_core(
                 scaled_loss.backward()
                 if is_xla and xm is not None and grad_accum > 1:
                     xm.mark_step()
-                step_loss_val += float(loss.detach().cpu().item()) / grad_accum
+                step_t = scaled_loss.detach()
+                loss_accum_t = step_t if loss_accum_t is None else (loss_accum_t + step_t)
+
+            if is_xla and xm is not None:
+                xm.reduce_gradients(optimizer)
 
             if cfg_dict["grad_clip"] > 0.0:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), cfg_dict["grad_clip"])
 
             if is_xla and xm is not None:
-                xm.optimizer_step(optimizer)
+                optimizer.step()
                 xm.mark_step()
             else:
                 optimizer.step()
 
             completed = step + 1
             total_tokens_seen += tokens_per_step
-            last_loss = step_loss_val
-            loss_acc += step_loss_val
             steps_since_save += 1
 
-            if is_main and (completed % log_every == 0 or completed == total_steps):
+            need_log = completed % log_every == 0 or completed == total_steps
+            need_save = save_every > 0 and (completed % save_every == 0 or completed == total_steps)
+            if (not is_xla) or need_log or need_save:
+                assert loss_accum_t is not None
+                last_loss = float(loss_accum_t.detach().cpu().item())
+                loss_acc += last_loss
+                logged_loss_count += 1
+
+            if is_main and need_log:
                 elapsed = max(1e-6, time.perf_counter() - t0)
                 tok_s = ((completed - start_global_step) * tokens_per_step) / elapsed
                 print(
@@ -445,10 +457,11 @@ def _run_training_core(
                     flush=True,
                 )
 
-            if save_every > 0 and (completed % save_every == 0 or completed == total_steps):
-                mean_w = loss_acc / max(1, steps_since_save)
+            if need_save:
+                mean_w = loss_acc / max(1, logged_loss_count)
                 _save_checkpoint(completed, mean_w)
                 loss_acc = 0.0
+                logged_loss_count = 0
                 steps_since_save = 0
 
         return {
@@ -461,12 +474,31 @@ def _run_training_core(
         dataset.close()
 
 
+def _prepare_tpu_env() -> dict[str, str]:
+    """Clear conflicting Kaggle single-host TPU variables before importing torch_xla."""
+    for key in ("TPU_PROCESS_ADDRESSES", "CLOUD_TPU_TASK_ID", "XRT_TPU_CONFIG", "TPU_NAME"):
+        os.environ.pop(key, None)
+    os.environ.setdefault("PJRT_DEVICE", "TPU")
+    return {
+        k: v
+        for k, v in sorted(os.environ.items())
+        if k.startswith(("TPU_", "PJRT_", "XLA_"))
+    }
+
+
 def _tpu_mp_fn(index: int, cfg_dict: dict[str, Any]) -> None:
+    import torch_xla
     import torch_xla.core.xla_model as xm
 
-    device = xm.xla_device()
-    rank = xm.get_ordinal()
-    world_size = xm.xrt_world_size()
+    device = torch_xla.device() if hasattr(torch_xla, "device") else xm.xla_device()
+    try:
+        import torch_xla.runtime as xr
+
+        rank = int(xr.global_ordinal())
+        world_size = int(xr.world_size())
+    except Exception:
+        rank = xm.get_ordinal()
+        world_size = xm.xrt_world_size()
     _run_training_core(
         rank=rank,
         world_size=world_size,
@@ -611,6 +643,9 @@ def main() -> None:
         )
         return
 
+    tpu_env = _prepare_tpu_env()
+    print(f"[train_worker_tpu] Cleaned TPU/PJRT env: {tpu_env}", flush=True)
+
     try:
         import torch_xla
     except ImportError as err:
@@ -623,7 +658,7 @@ def main() -> None:
     else:
         import torch_xla.distributed.xla_multiprocessing as xmp
 
-        xmp.spawn(_tpu_mp_fn, args=(cfg_dict,), nprocs=None)
+        xmp.spawn(_tpu_mp_fn, args=(cfg_dict,), nprocs=None, start_method="fork")
 
 
 if __name__ == "__main__":

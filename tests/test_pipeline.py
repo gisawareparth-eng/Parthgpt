@@ -1056,4 +1056,25 @@ def test_worker_and_merge_prune_temp_checkpoints(tmp_path: Path) -> None:
     assert (hub_dir / master_ckpt_path(1)).is_file()
 
 
+def test_prepare_tpu_env_scrubs_kaggle_conflicts(monkeypatch) -> None:
+    import os
+    import train_worker_tpu
+
+    monkeypatch.setenv("TPU_PROCESS_ADDRESSES", "local")
+    monkeypatch.setenv("CLOUD_TPU_TASK_ID", "0")
+    monkeypatch.setenv("XRT_TPU_CONFIG", "localservice;0;localhost:51011")
+    monkeypatch.setenv("TPU_NAME", "local")
+    monkeypatch.setenv("TPU_VISIBLE_CHIPS", "0,1,2,3")
+    monkeypatch.delenv("PJRT_DEVICE", raising=False)
+
+    cleaned = train_worker_tpu._prepare_tpu_env()
+
+    for bad_key in ("TPU_PROCESS_ADDRESSES", "CLOUD_TPU_TASK_ID", "XRT_TPU_CONFIG", "TPU_NAME"):
+        assert bad_key not in os.environ
+        assert bad_key not in cleaned
+    assert os.environ.get("PJRT_DEVICE") == "TPU"
+    assert cleaned.get("TPU_VISIBLE_CHIPS") == "0,1,2,3"
+
+
+
 
