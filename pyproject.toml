@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parthgpt"
+version = "0.1.0"
+description = "From-scratch Llama-style LLM trained across free cloud GPUs via Manual DiLoCo"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.1",
+    "tokenizers>=0.19",
+    "datasets>=2.20",
+    "huggingface-hub>=0.24",
+    "numpy>=1.26",
+    "tqdm>=4.66",
+    "pillow>=13.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["parthgpt*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

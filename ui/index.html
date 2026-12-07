@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Parth GPT — 125.9M LLM · Interactive 3D Badge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=League+Gothic&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#000000;
+  --card:#0a0a0a;
+  --card-hi:#111111;
+  --red:#ff1212;
+  --cyan:#18d4e6;
+  --line:rgba(255,255,255,.12);
+  --line-soft:rgba(255,255,255,.07);
+  --mut:rgba(255,255,255,.52);
+  --sans:'Geist',system-ui,-apple-system,sans-serif;
+  --disp:'League Gothic',Impact,sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,monospace;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  background:#000000;
+  color:#fff;
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  overflow-x:hidden;
+}
+::selection{background:var(--red);color:#000}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+.lab{font-family:var(--mono);font-size:11.5px;color:var(--red);text-transform:uppercase;letter-spacing:.08em}
+.mono{font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em}
+
+/* Top Overlay Navigation */
+.avatar{
+  position:fixed;top:22px;left:28px;z-index:60;width:44px;height:44px;border-radius:10px;overflow:hidden;
+  background:#000;border:1px solid rgba(255,255,255,.12);
+  transition:transform .28s cubic-bezier(.22,1,.36,1),border-color .25s ease;
+}
+.avatar:hover{transform:scale(1.06);border-color:var(--red)}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+
+.nav-right{position:fixed;top:22px;right:28px;z-index:60;display:flex;align-items:center;gap:10px}
+.nav-chat{
+  height:40px;padding:0 18px;border:1px solid rgba(255,255,255,.16);border-radius:999px;
+  color:rgba(255,255,255,.9);display:flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(10px);transition:.24s ease;
+}
+.nav-chat .dot{
+  width:6px;height:6px;border-radius:50%;background:var(--red);
+  box-shadow:0 0 8px var(--red);animation:pulse 2.2s ease-in-out infinite;
+}
+.nav-chat:hover{border-color:var(--red);color:#fff;background:rgba(255,18,18,.14)}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
+
+.menu-btn{
+  height:40px;padding:0 22px;border:1px solid var(--red);border-radius:999px;
+  color:var(--red);display:flex;align-items:center;gap:12px;
+  font-size:14px;letter-spacing:.06em;text-transform:uppercase;
+  transition:.24s ease;background:rgba(0,0,0,.68);backdrop-filter:blur(10px);
+}
+.menu-btn:hover{background:var(--red);color:#000}
+.menu-btn i{display:block;width:16px;height:6px;border-top:1.8px solid currentColor;border-bottom:1.8px solid currentColor}
+
+/* Slide-over Red Drawer */
+.drawer{
+  position:fixed;top:10px;right:10px;bottom:10px;width:min(410px,calc(100vw - 20px));
+  background:var(--red);color:#060606;border-radius:12px;z-index:85;padding:26px 30px;
+  display:flex;flex-direction:column;transform:translateX(115%);
+  transition:transform .55s cubic-bezier(.22,1,.36,1);box-shadow:0 30px 90px rgba(0,0,0,.85);
+}
+.drawer.open{transform:none}
+.drawer .close{
+  align-self:flex-end;height:40px;padding:0 20px;border-radius:999px;
+  background:#060606;color:var(--red);font-size:14px;letter-spacing:.05em;text-transform:uppercase;
+  transition:transform .2s ease;
+}
+.drawer .close:hover{transform:scale(1.04)}
+.drawer nav{margin-top:auto;display:flex;flex-direction:column;gap:4px}
+.drawer nav a{
+  font-size:36px;line-height:1.12;letter-spacing:-.025em;font-weight:400;
+  display:flex;align-items:center;justify-content:space-between;transition:transform .2s ease,opacity .2s ease;
+}
+.drawer nav a span.num{font-family:var(--mono);font-size:11px;opacity:.55;letter-spacing:.06em}
+.drawer nav a:hover{transform:translateX(6px);opacity:.72}
+.drawer .pill{
+  margin:28px 0;align-self:flex-start;border:1px solid #060606;border-radius:999px;
+  padding:6px 14px;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+}
+.drawer .info{display:flex;flex-direction:column;gap:5px;font-size:14px;margin-bottom:8px}
+.drawer .info small{font-family:var(--mono);font-size:10px;text-transform:uppercase;opacity:.65;margin:10px 0 2px;letter-spacing:.08em}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(4px);z-index:75;opacity:0;pointer-events:none;transition:.4s}
+.scrim.on{opacity:1;pointer-events:auto}
+
+/* HERO */
+.hero{position:relative;height:100dvh;min-height:660px;overflow:hidden;background:#000000}
+.hero-bg-wrap{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  pointer-events:none;will-change:transform,opacity;
+}
+.hero-bg{
+  position:relative;height:106%;aspect-ratio:1/1;
+  background:url(/assets/hero-portrait.jpg) center/cover no-repeat;
+  -webkit-mask-image:radial-gradient(closest-side,#000 50%,transparent 98%);
+  mask-image:radial-gradient(closest-side,#000 50%,transparent 98%);
+  filter:saturate(1.18) contrast(1.08);
+}
+.hero-aura{
+  position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:
+    radial-gradient(34% 42% at 38% 48%, rgba(16,180,200,.09), transparent 68%),
+    radial-gradient(36% 46% at 62% 54%, rgba(255,18,18,.12), transparent 70%),
+    linear-gradient(to bottom,transparent 68%,#000000 99%);
+}
+
+.globe-pill{
+  position:absolute;z-index:6;left:28px;bottom:calc(var(--wm-h,280px) + 38px);
+  height:44px;display:flex;border:1px solid var(--line);border-radius:6px;
+  background:#000000;overflow:hidden;
+}
+.globe-pill .g{width:54px;background:var(--red);display:grid;place-items:center;color:#000}
+.globe-pill .t{
+  padding:0 16px;display:flex;align-items:center;font-size:10.5px;line-height:1.35;
+  font-weight:500;text-transform:uppercase;letter-spacing:.05em;
+}
+
+.intro{
+  position:absolute;z-index:6;right:28px;bottom:calc(var(--wm-h,280px) + 38px);
+  max-width:390px;text-align:right;font-size:clamp(16px,1.5vw,22px);
+  line-height:1.2;font-weight:300;letter-spacing:-.015em;color:rgba(255,255,255,.94);
+}
+.intro a{
+  display:inline-flex;align-items:center;gap:8px;margin-top:14px;
+  font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--red);border-bottom:1px solid var(--red);padding-bottom:3px;
+  transition:color .2s ease,border-color .2s ease,gap .2s ease;
+}
+.intro a:hover{color:#fff;border-color:#fff;gap:12px}
+
+.wordmark{
+  position:absolute;z-index:2;left:28px;right:28px;bottom:-.05em;
+  display:flex;justify-content:center;align-items:flex-end;gap:.05em;
+  font-family:var(--disp);line-height:.84;text-transform:uppercase;
+  white-space:nowrap;user-select:none;will-change:transform;
+}
+.wordmark .a{color:#fafafa;text-shadow:-16px 0 44px rgba(24,212,230,.26)}
+.wordmark .b{color:rgba(255,18,18,.95);mix-blend-mode:screen}
+
+#strap{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+
+/* Pure Deep-Black 3D Perspective Badge Card */
+.badge{
+  position:absolute;z-index:5;left:0;top:0;
+  width:var(--cw,235px);height:calc(var(--cw,235px)*1.42);
+  border-radius:calc(var(--cw,235px)*.075);
+  overflow:hidden;cursor:grab;touch-action:none;user-select:none;
+  will-change:transform;transform-style:preserve-3d;
+  background:#000000;
+  box-shadow:
+    0 34px 72px rgba(0,0,0,.92),
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.badge.drag{cursor:grabbing}
+.badge .silk{position:absolute;inset:0;background:url(/assets/badge-silk.jpg) center/cover;opacity:1}
+.badge .shade{
+  position:absolute;inset:0;
+  background:linear-gradient(to bottom,#000000 0%,rgba(0,0,0,.5) 34%,rgba(0,0,0,0) 64%,rgba(0,0,0,.78) 100%);
+}
+.badge .glare{
+  position:absolute;inset:-40%;pointer-events:none;z-index:4;
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,30%), rgba(255,255,255,.14), transparent 36%);
+  mix-blend-mode:screen;opacity:0;transition:opacity .25s ease;
+}
+.badge:hover .glare,.badge.drag .glare{opacity:1}
+.badge .hole{
+  position:absolute;left:50%;top:3.5%;width:22%;height:2.7%;transform:translateX(-50%);
+  border-radius:99px;background:#000;box-shadow:inset 0 1px 2px rgba(255,255,255,.22);z-index:3;
+}
+.badge .row{
+  position:absolute;left:7%;right:7%;top:8%;display:flex;justify-content:space-between;align-items:center;
+  font-size:calc(var(--cw)*.052);font-weight:500;z-index:3;letter-spacing:-.01em;
+}
+.badge .row span:last-child{font-family:var(--mono);opacity:.62;font-size:calc(var(--cw)*.042)}
+.badge .photo{
+  position:absolute;left:6%;right:6%;top:15%;height:42%;
+  border-radius:calc(var(--cw)*.045);overflow:hidden;background:#000000;z-index:2;
+}
+.badge .photo img{width:100%;height:100%;object-fit:cover;object-position:50% 38%;pointer-events:none;transform:scale(1.14)}
+.badge .photo::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(125deg,transparent 58%,rgba(255,65,0,.32) 100%);
+  mix-blend-mode:screen;
+}
+.badge .tag{
+  position:absolute;left:7%;top:60%;z-index:3;background:var(--red);color:#fff;
+  border-radius:99px;padding:calc(var(--cw)*.014) calc(var(--cw)*.038);
+  font-family:var(--mono);font-size:calc(var(--cw)*.035);text-transform:uppercase;letter-spacing:.05em;
+  box-shadow:0 4px 14px rgba(255,18,18,.42);
+}
+.badge .nm{position:absolute;left:7%;top:65%;z-index:3;font-size:calc(var(--cw)*.14);font-weight:400;letter-spacing:-.03em}
+.badge .rl{
+  position:absolute;left:7%;top:78%;z-index:3;font-family:var(--mono);
+  font-size:calc(var(--cw)*.036);text-transform:uppercase;color:rgba(255,255,255,.7);letter-spacing:.06em;
+}
+.badge .hd{
+  position:absolute;left:7%;bottom:5%;z-index:3;font-family:var(--mono);
+  font-size:calc(var(--cw)*.033);text-transform:uppercase;color:rgba(255,255,255,.8);letter-spacing:.05em;
+}
+.badge .bar{
+  position:absolute;right:7%;bottom:5%;width:27%;height:5%;z-index:3;
+  background:repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 4px,#fff 4px 5px,transparent 5px 8px,#fff 8px 11px,transparent 11px 13px);
+}
+
+/* Shared Section Rhythm */
+section{position:relative;background:#000000}
+.pad{padding-left:28px;padding-right:28px}
+.reveal{
+  opacity:0;transform:translateY(38px);
+  transition:opacity .95s cubic-bezier(.16,1,.3,1),transform .95s cubic-bezier(.16,1,.3,1);
+}
+.reveal.in{opacity:1;transform:none}
+
+/* (01) WORK / SHOWCASE + PITCH-BLACK AI GALLERY */
+.work{background:#000000;padding-top:22vh;text-align:center;overflow:hidden}
+.work .lab{display:block;margin-bottom:14px}
+.work h2{
+  font-family:var(--disp);font-weight:400;text-transform:uppercase;
+  font-size:clamp(60px,13vw,196px);line-height:.96;color:#f5f5f5;
+  display:flex;justify-content:center;align-items:center;gap:.13em;white-space:nowrap;
+}
+.work .p{
+  display:inline-block;height:.86em;width:1.48em;border-radius:99px;
+  background:#000000 center/cover no-repeat;flex:none;
+}
+.p.silk{background-image:url(/assets/badge-silk.jpg);background-position:30% 55%}
+.p.por{background-image:url(/assets/hero-portrait.jpg);background-position:50% 42%;background-size:210%}
+
+.gallery-wrap{position:relative;margin-top:16vh;padding-bottom:24vh}
+.gallery{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:10px;
+  margin-left:-28px;margin-right:-28px;background:#000000;
+}
+.col{display:flex;flex-direction:column;gap:10px;will-change:transform}
+
+.tile{
+  position:relative;overflow:hidden;background:#000000;border-radius:3px;
+  transition:box-shadow .35s ease;
+}
+.tile:hover{box-shadow:inset 0 0 0 1px rgba(255,18,18,.55)}
+.tile .img{
+  position:absolute;inset:0;background:#000000 center/cover no-repeat;
+  transition:transform .85s cubic-bezier(.16,1,.3,1),filter .5s ease;
+  will-change:transform;
+}
+.tile:hover .img{transform:scale(1.06);filter:contrast(1.08) saturate(1.1)}
+/* Whisper-clean bottom scrim strictly behind caption so center & pure blacks stay 100% punchy */
+.tile::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;z-index:2;
+  background:linear-gradient(to top, rgba(0,0,0,.85) 0%, transparent 100%);
+}
+.tile.raw::after{display:none}
+.t1{aspect-ratio:3/4}.t2{aspect-ratio:1/1}.t3{aspect-ratio:4/5}.t4{aspect-ratio:5/3}.t5{aspect-ratio:3/5}
+
+.tile .cap{
+  position:absolute;left:13px;right:13px;bottom:11px;z-index:3;
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;
+  color:rgba(255,255,255,.72);opacity:0;transform:translateY(4px);
+  transition:opacity .3s ease,transform .3s ease;
+}
+.tile:hover .cap{opacity:1;transform:none}
+.tile .cap i{font-style:normal;color:var(--red)}
+
+/* (03) ABOUT */
+.about{padding-top:12vh;padding-bottom:14vh}
+.about .lab{display:block;margin-bottom:20px}
+.about .big{
+  font-size:clamp(28px,3.5vw,52px);line-height:1.12;font-weight:300;
+  letter-spacing:-.025em;max-width:900px;color:#f4f4f4;
+}
+.divider{margin:14vh 0 8vh;display:flex;align-items:center;gap:14px;color:var(--mut);font-size:14px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.about .cols{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.est{
+  display:flex;height:62px;border:1px solid var(--line);border-radius:7px;
+  overflow:hidden;width:max-content;background:#050505;
+}
+.est .r{
+  width:78px;background:#d11010;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;
+}
+.est .t{
+  padding:0 20px;display:flex;align-items:center;font-size:11px;
+  font-weight:500;text-transform:uppercase;line-height:1.35;letter-spacing:.04em;
+}
+.about p.s{font-size:17px;line-height:1.45;color:rgba(255,255,255,.68);max-width:440px;margin-bottom:28px;font-weight:300}
+.about p.s.d{color:rgba(255,255,255,.38)}
+.about .go{
+  display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);
+  font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--red);
+  border-bottom:1px solid var(--red);padding-bottom:4px;transition:.2s ease;
+}
+.about .go:hover{color:#fff;border-color:#fff;gap:12px}
+
+/* (04) ARCHITECTURE */
+.arch{
+  padding-top:12vh;padding-bottom:12vh;
+  display:grid;grid-template-columns:260px 1fr 340px;gap:40px;
+  align-items:center;min-height:92vh;
+}
+.arch h3,.specs h3,.vals h3{
+  font-family:var(--disp);font-weight:400;font-size:78px;line-height:.98;
+  text-transform:uppercase;margin:10px 0 18px;
+}
+.arch .sub{font-family:var(--mono);font-size:10.5px;color:var(--mut);text-transform:uppercase;max-width:210px;line-height:1.55}
+.list{display:flex;flex-direction:column;align-items:flex-start}
+.item{
+  position:relative;font-size:clamp(32px,4.3vw,64px);line-height:1.05;
+  letter-spacing:-.04em;color:#2e2e2e;padding:9px 16px;
+  transition:color .28s ease,transform .28s ease;cursor:pointer;
+}
+.item:hover,.item.on{color:#fff}
+.item.on{transform:translateX(6px)}
+.item i{position:absolute;width:11px;height:11px;border:1.5px solid var(--red);opacity:0;transition:opacity .22s ease}
+.item.on i{opacity:1}
+.item i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}
+.item i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.item i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
+.item i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+
+.prev{
+  aspect-ratio:3/4;border-radius:6px;overflow:hidden;
+  background:#000000;position:relative;border:1px solid var(--line);
+}
+.prev .pv{
+  position:absolute;inset:0;padding:24px;display:flex;flex-direction:column;
+  justify-content:space-between;opacity:0;transform:scale(1.04);
+  transition:.5s cubic-bezier(.16,1,.3,1);background:#000000;
+}
+.prev .pv.on{opacity:1;transform:none}
+.prev .pv .bg{position:absolute;inset:0;background:center/cover no-repeat;opacity:.85}
+.prev .pv::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(to bottom,rgba(0,0,0,.78) 0%,transparent 35%,transparent 60%,rgba(0,0,0,.92) 100%);
+}
+.pv>*:not(.bg){position:relative;z-index:2}
+.pv .n{font-family:var(--disp);font-size:108px;line-height:.88;color:var(--red);text-shadow:0 8px 30px rgba(0,0,0,.9)}
+.pv .d{font-size:14px;line-height:1.5;color:rgba(255,255,255,.9)}
+.pv .k{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:rgba(255,255,255,.68);letter-spacing:.08em}
+
+/* (05) SPECS BENTO */
+.specs{padding-top:10vh;padding-bottom:12vh}
+.specs .hd{display:grid;grid-template-columns:260px 1fr;gap:40px;margin-bottom:46px}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:152px;gap:8px}
+.cell{
+  position:relative;background:var(--card);border:1px solid var(--line-soft);
+  border-radius:7px;overflow:hidden;transition:background .35s ease,color .35s ease,border-color .35s ease;color:#fff;
+}
+.cell::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(255,18,18,.16),transparent 65%);
+}
+.cell:hover::before{opacity:1}
+.cell:hover{background:var(--red);color:#000000;border-color:var(--red)}
+.cell .nm{position:absolute;left:18px;top:15px;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;opacity:.62;letter-spacing:.08em}
+.cell .ix{position:absolute;right:18px;top:15px;font-family:var(--mono);font-size:10.5px;color:var(--red);letter-spacing:.08em}
+.cell:hover .ix{color:#000000}
+.cell .v{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--disp);font-size:78px;text-transform:uppercase}
+.c1{grid-column:span 4;grid-row:span 2}.c1 .v{font-size:196px}
+.c2,.c3,.c4,.c5{grid-column:span 2}.c6{grid-column:span 2;grid-row:span 2}.c6 .v{font-size:100px}
+
+.cta{
+  grid-column:span 4;grid-row:span 2;background:var(--red);color:#000000;
+  display:flex;flex-direction:column;justify-content:space-between;padding:24px;transition:.28s ease;
+  border-color:var(--red);
+}
+.cta:hover{background:#ff2929}
+.cta small{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.cta b{font-family:var(--disp);font-weight:400;font-size:clamp(46px,5.6vw,86px);line-height:.94;text-transform:uppercase}
+.cta .ar{
+  position:absolute;right:24px;bottom:24px;width:54px;height:54px;border-radius:50%;
+  background:#000000;color:var(--red);display:grid;place-items:center;font-size:21px;
+  transition:transform .3s cubic-bezier(.22,1,.36,1);
+}
+.cta:hover .ar{transform:rotate(45deg) scale(1.06)}
+
+/* (06) PRINCIPLES */
+.vals{padding-top:12vh;padding-bottom:14vh;display:grid;grid-template-columns:1fr 1.1fr;gap:40px}
+.vals .stick{position:sticky;top:18vh;align-self:start}
+.vals .stack{display:flex;flex-direction:column;gap:7px}
+.vc{
+  display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center;
+  background:#080808;border:1px solid var(--line-soft);border-radius:6px;
+  padding:28px 24px;min-height:102px;
+  transition:border-color .28s ease,background .28s ease,transform .28s ease;
+}
+.vc:hover{background:#0f0f0f;border-color:rgba(255,18,18,.4);transform:translateX(4px)}
+.vc b{font-weight:400;font-size:25px;letter-spacing:-.025em}
+.vc span{font-size:13px;line-height:1.5;color:var(--mut)}
+.vals .foot{margin-top:26px;font-family:var(--mono);font-size:11.5px;text-transform:uppercase;color:var(--mut);letter-spacing:.08em}
+
+/* EDITORIAL RED FOOTER */
+footer{background:var(--red);color:#060606}
+.fcols{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid #060606;min-height:225px}
+.fcols>div{padding:18px;border-right:1px solid #060606;display:flex;flex-direction:column}
+.fcols>div:last-child{border:0}
+.fcols h4{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.fcols h4::after{content:"";width:9px;height:9px;background:#060606}
+.fcols ul{list-style:none;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;font-size:14px;padding-top:46px}
+.fcols ul.one{grid-template-columns:1fr}
+.fcols a:hover{text-decoration:underline}
+.fbig{
+  padding:8px 14px 0;overflow:hidden;border-bottom:1px solid #060606;
+  display:flex;justify-content:center;gap:.05em;font-family:var(--disp);
+  text-transform:uppercase;line-height:.86;white-space:nowrap;color:#060606;
+}
+.fcopy{display:flex;flex-wrap:wrap;gap:6px 28px;padding:14px 18px;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+
+@media(max-width:900px){
+  .arch,.vals,.specs .hd,.about .cols{grid-template-columns:1fr}
+  .prev{display:none}.arch{min-height:auto}
+  .gallery{grid-template-columns:repeat(3,1fr)}.gallery .col:nth-child(n+4){display:none}
+  .bento{grid-template-columns:repeat(2,1fr);grid-auto-rows:132px}
+  .c1,.cta{grid-column:span 2}.c2,.c3,.c4,.c5,.c6{grid-column:span 1}.c6{grid-row:span 1}.c1 .v{font-size:108px}.c6 .v{font-size:68px}
+  .work h2{font-size:14.5vw}.fcols{grid-template-columns:1fr}.fcols>div{border-right:0;border-bottom:1px solid #060606}
+  .intro{max-width:240px;font-size:14.5px}.globe-pill,.nav-chat{display:none}
+}
+</style>
+</head>
+<body>
+
+<a class="avatar" href="/" aria-label="Parth"><img src="/assets/avatar-lineart.jpg" alt="Parth" /></a>
+<div class="nav-right">
+  <a class="nav-chat" href="/chat"><span class="dot"></span><span>AI Chat</span></a>
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu">Menu <i></i></button>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <button class="close" id="closeBtn">Close ✕</button>
+  <nav>
+    <a href="/chat"><span>AI Chat</span><span class="num">LIVE ↗</span></a>
+    <a href="#work"><span>Showcase</span><span class="num">01</span></a>
+    <a href="#about"><span>About</span><span class="num">03</span></a>
+    <a href="#arch"><span>Architecture</span><span class="num">04</span></a>
+    <a href="#specs"><span>Specs</span><span class="num">05</span></a>
+    <a href="#values"><span>Principles</span><span class="num">06</span></a>
+  </nav>
+  <div class="pill">✧ Jan 26 · Exhibition</div>
+  <div class="info">
+    <small>Creator</small><span>Parth Girsaware</span><span>Mumbai, India</span>
+    <small>Model</small><span>125.9M-parameter Llama-style LLM</span><span>Built from scratch in PyTorch</span>
+  </div>
+</aside>
+
+<section class="hero" id="top">
+  <div class="hero-bg-wrap" id="heroBgWrap"><div class="hero-bg"></div></div>
+  <div class="hero-aura"></div>
+  <div class="globe-pill">
+    <div class="g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div>
+    <div class="t">Built in Mumbai,<br/>100% from scratch</div>
+  </div>
+  <div class="intro">A 125.9M-parameter language model, trained from a blank page in PyTorch by Parth Girsaware.<br/><a href="/chat">Talk to Parth GPT →</a></div>
+  <canvas id="strap"></canvas>
+  <div class="badge" id="badge">
+    <div class="silk"></div><div class="shade"></div><div class="glare" id="badgeGlare"></div><div class="hole"></div>
+    <div class="row"><span>Parth GPT</span><span>2026</span></div>
+    <div class="photo"><img src="/assets/hero-portrait.jpg" alt="Parth Girsaware" draggable="false" /></div>
+    <div class="tag">Live AI model</div>
+    <div class="nm">Parth</div>
+    <div class="rl">125.9M PyTorch LLM</div>
+    <div class="hd">X/PARTHGPT</div><div class="bar"></div>
+  </div>
+  <div class="wordmark" id="wm"><span class="a" id="wa">Parth</span><span class="b" id="wb">GPT</span></div>
+</section>
+
+<section class="work pad" id="work">
+  <span class="lab reveal">(01) Showcase</span>
+  <h2 class="reveal"><span>Models</span><span class="p silk"></span><span>Built</span></h2>
+  <h2 class="reveal"><span>From</span><span class="p por"></span><span>Scratch</span></h2>
+
+  <div class="gallery-wrap">
+    <div class="gallery" id="gallery">
+      <div class="col" data-s=".055">
+        <div class="tile t1"><div class="img" style="background-image:url(/assets/ai-tensor-hardware.jpg)"></div><span class="cap"><span>Tensor Die</span><i>01</i></span></div>
+        <div class="tile t2"><div class="img" style="background-image:url(/assets/badge-silk.jpg)"></div><span class="cap"><span>Latent Silk</span><i>02</i></span></div>
+        <div class="tile t5"><div class="img" style="background-image:url(/assets/ai-glass-transformer.jpg)"></div><span class="cap"><span>Attention Prism</span><i>03</i></span></div>
+      </div>
+      <div class="col" data-s="-.045">
+        <div class="tile t4"><div class="img" style="background-image:url(/assets/ai-fiber-tokens.jpg)"></div><span class="cap"><span>Token Stream</span><i>04</i></span></div>
+        <div class="tile t3"><div class="img" style="background-image:url(/assets/ai-editorial-portrait.jpg);background-position:50% 35%"></div><span class="cap"><span>Parth · Studio</span><i>05</i></span></div>
+        <div class="tile t2"><div class="img" style="background-image:url(/assets/ai-latent-landscape.jpg)"></div><span class="cap"><span>Gradient Field</span><i>06</i></span></div>
+      </div>
+      <div class="col" data-s=".085">
+        <div class="tile raw t2"><div class="img" style="background-image:url(/assets/avatar-lineart.jpg)"></div><span class="cap"><span>Identity Mark</span><i>07</i></span></div>
+        <div class="tile t1"><div class="img" style="background-image:url(/assets/ai-glass-transformer.jpg);background-position:50% 48%"></div><span class="cap"><span>Decoder Layers</span><i>08</i></span></div>
+        <div class="tile t4"><div class="img" style="background-image:url(/assets/hero-portrait.jpg);background-position:50% 38%"></div><span class="cap"><span>Rim Study</span><i>09</i></span></div>
+      </div>
+      <div class="col" data-s="-.075">
+        <div class="tile t3"><div class="img" style="background-image:url(/assets/ai-latent-landscape.jpg);background-position:50% 50%"></div><span class="cap"><span>Ferrofluid Weights</span><i>10</i></span></div>
+        <div class="tile t1"><div class="img" style="background-image:url(/assets/ai-fiber-tokens.jpg);background-position:48% 52%"></div><span class="cap"><span>KV Pipeline</span><i>11</i></span></div>
+        <div class="tile t4"><div class="img" style="background-image:url(/assets/badge-silk.jpg);background-position:50% 76%"></div><span class="cap"><span>Signal Wave</span><i>12</i></span></div>
+      </div>
+      <div class="col" data-s=".045">
+        <div class="tile t5"><div class="img" style="background-image:url(/assets/ai-tensor-hardware.jpg);background-position:62% 52%"></div><span class="cap"><span>CUDA Silicon</span><i>13</i></span></div>
+        <div class="tile t2"><div class="img" style="background-image:url(/assets/badge-silk.jpg);background-position:35% 45%"></div><span class="cap"><span>Loss Manifold</span><i>14</i></span></div>
+        <div class="tile t1"><div class="img" style="background-image:url(/assets/ai-editorial-portrait.jpg);background-position:50% 42%"></div><span class="cap"><span>Parth GPT</span><i>15</i></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="about pad" id="about">
+  <span class="lab">(03) About</span>
+  <p class="big reveal">Parth built a language model the hard way: tokenizer, transformer and training loop, written from scratch and trained on free cloud GPUs, so every answer you see here is truly his own.</p>
+  <div class="divider">+</div>
+  <div class="cols reveal">
+    <div><div class="est"><div class="r"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>EST. 2026</div><div class="t">Class 9 builder<br/>shipping real AI.</div></div></div>
+    <div>
+      <p class="s">Parth Girsaware is a young AI engineer from Mumbai who learns by building: from a custom byte-level tokenizer to grouped-query attention and distributed training.</p>
+      <p class="s d">Parth GPT is the result, a compact model with a big story, ready to chat live at the exhibition.</p>
+      <a class="go" href="/chat">Launch Parth GPT →</a>
+    </div>
+  </div>
+</section>
+
+<section class="arch pad" id="arch">
+  <div><span class="lab">(04) Architecture</span><h3>Inside</h3><p class="sub">Six ideas that make a small model think well.</p></div>
+  <div class="list" id="archList">
+    <div class="item on" data-i="0"><i></i><i></i><i></i><i></i>Transformer Backbone</div>
+    <div class="item" data-i="1"><i></i><i></i><i></i><i></i>Grouped-Query Attention</div>
+    <div class="item" data-i="2"><i></i><i></i><i></i><i></i>Rotary Embeddings</div>
+    <div class="item" data-i="3"><i></i><i></i><i></i><i></i>SwiGLU &amp; RMSNorm</div>
+    <div class="item" data-i="4"><i></i><i></i><i></i><i></i>16K Byte-BPE</div>
+    <div class="item" data-i="5"><i></i><i></i><i></i><i></i>Distilled Chat Tuning</div>
+  </div>
+  <div class="prev" id="prev">
+    <div class="pv on"><div class="bg" style="background-image:url(/assets/ai-glass-transformer.jpg)"></div><span class="k">01 · Decoder-only</span><span class="n">18L</span><span class="d">Eighteen Llama-style decoder layers, 768 wide, written from first principles.</span></div>
+    <div class="pv"><div class="bg" style="background-image:url(/assets/ai-tensor-hardware.jpg)"></div><span class="k">02 · Attention</span><span class="n">12/4</span><span class="d">Twelve query heads share four key/value heads, cutting KV-cache memory 3×.</span></div>
+    <div class="pv"><div class="bg" style="background-image:url(/assets/ai-fiber-tokens.jpg)"></div><span class="k">03 · Position</span><span class="n">RoPE</span><span class="d">Relative position is rotated straight into queries and keys across 2,048 context.</span></div>
+    <div class="pv"><div class="bg" style="background-image:url(/assets/ai-latent-landscape.jpg)"></div><span class="k">04 · Feed-forward</span><span class="n">2048</span><span class="d">Gated SwiGLU MLPs paired with FP32-safe RMSNorm for rock-steady convergence.</span></div>
+    <div class="pv"><div class="bg" style="background-image:url(/assets/badge-silk.jpg)"></div><span class="k">05 · Tokenizer</span><span class="n">16K</span><span class="d">A custom byte-level BPE vocabulary of 16,384 tokens trained on Cosmopedia-v2.</span></div>
+    <div class="pv"><div class="bg" style="background-image:url(/assets/ai-editorial-portrait.jpg)"></div><span class="k">06 · Alignment</span><span class="n">SFT</span><span class="d">Prompt-masked supervised fine-tuning on curated synthetic dialogues and identity.</span></div>
+  </div>
+</section>
+
+<section class="specs pad" id="specs">
+  <div class="hd"><div><span class="lab">(05) Specs</span><h3>Numbers</h3></div><p class="mono" style="align-self:end;color:var(--mut);font-size:11px;max-width:300px;margin-bottom:18px">Real figures from the model you are about to talk to.</p></div>
+  <div class="bento" id="bento">
+    <div class="cell c1"><span class="nm">Parameters</span><span class="ix">01</span><span class="v">125.9M</span></div>
+    <div class="cell c2"><span class="nm">Layers</span><span class="ix">02</span><span class="v">18</span></div>
+    <div class="cell c3"><span class="nm">Hidden width</span><span class="ix">03</span><span class="v">768</span></div>
+    <div class="cell c4"><span class="nm">Vocabulary</span><span class="ix">04</span><span class="v" style="font-size:58px">16,384</span></div>
+    <div class="cell c5"><span class="nm">Context</span><span class="ix">05</span><span class="v">2,048</span></div>
+    <div class="cell c6"><span class="nm">Train tokens</span><span class="ix">06</span><span class="v">4B</span></div>
+    <a class="cell cta" href="/chat"><small>+ (Live interactive model)</small><b>Talk to<br/>Parth GPT</b><span class="ar">↗</span></a>
+  </div>
+</section>
+
+<section class="vals pad" id="values">
+  <div class="stick"><span class="lab">(06) Principles</span><h3>How it's<br/>built</h3><p class="mono" style="color:var(--mut);font-size:11px;max-width:230px">Five rules behind every line of code.</p></div>
+  <div>
+    <div class="stack">
+      <div class="vc reveal"><b>Built, not wrapped</b><span>No borrowed weights. Every layer is trained from random initialisation.</span></div>
+      <div class="vc reveal"><b>Zero-dollar ingenuity</b><span>Free cloud GPUs and TPUs, careful engineering instead of a big budget.</span></div>
+      <div class="vc reveal"><b>First-principles math</b><span>Attention, RoPE and normalisation implemented and tested by hand.</span></div>
+      <div class="vc reveal"><b>Honest by default</b><span>A small model with clear limits, never pretending to be more.</span></div>
+      <div class="vc reveal"><b>Engineered by Parth</b><span>One young builder, one idea, shipped end to end.</span></div>
+    </div>
+    <p class="foot">✧ What shapes better AI.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="fcols">
+    <div><h4>Sitemap</h4><ul><li><a href="#top">Home</a></li><li><a href="#about">About</a></li><li><a href="/chat">AI Chat</a></li><li><a href="#arch">Architecture</a></li><li><a href="#specs">Specs</a></li><li><a href="#values">Principles</a></li></ul></div>
+    <div><h4>Details</h4><ul class="one"><li>Parth Girsaware</li><li>Based in Mumbai, India</li><li>Jan 26 AI Exhibition</li><li><a href="/chat">Open live demo</a></li></ul></div>
+    <div><h4>Ecosystem</h4><ul class="one"><li>PyTorch</li><li>Kaggle GPU / TPU</li><li>Hugging Face</li><li><a href="/chat">Parth GPT Chat</a></li></ul></div>
+  </div>
+  <div class="fbig" id="fbig"><span>Parth</span><span>GPT</span></div>
+  <div class="fcopy"><span>©2026 Parth Girsaware</span><span>125.9M parameter LLM</span><span>Built from scratch in PyTorch</span></div>
+</footer>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+
+/* Drawer */
+const dr=$('#drawer'),sc=$('#scrim');
+const setMenu=o=>{dr.classList.toggle('open',o);sc.classList.toggle('on',o);dr.setAttribute('aria-hidden',!o)};
+$('#menuBtn').onclick=()=>setMenu(true);
+$('#closeBtn').onclick=()=>setMenu(false);
+sc.onclick=()=>setMenu(false);
+
+/* Wordmark fitting */
+function fit(){
+  const hero=$('.hero'),W=hero.clientWidth-56,wa=$('#wa'),wb=$('#wb');
+  wa.style.fontSize=wb.style.fontSize='100px';
+  const w=wa.getBoundingClientRect().width+wb.getBoundingClientRect().width;
+  let fs=100*(W-W*.045)/w;
+  fs=Math.min(fs,hero.clientHeight*.44/.72);
+  wa.style.fontSize=wb.style.fontSize=fs+'px';
+  hero.style.setProperty('--wm-h',(fs*.72)+'px');
+  const fb=$('#fbig'),a=fb.children[0],b=fb.children[1];
+  a.style.fontSize=b.style.fontSize='100px';
+  const fw=a.getBoundingClientRect().width+b.getBoundingClientRect().width;
+  const fs2=100*(fb.clientWidth-28-fb.clientWidth*.045)/fw;
+  a.style.fontSize=b.style.fontSize=fs2+'px';
+}
+
+/* Reveal observer */
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}
+}),{threshold:.12});
+$$('.reveal').forEach(el=>io.observe(el));
+
+/* Architecture switcher (hover + click/tap) */
+const items=$$('.item'),pvs=$$('.pv');
+function selectArch(i){
+  items.forEach(x=>x.classList.remove('on'));
+  pvs.forEach(x=>x.classList.remove('on'));
+  if(items[i])items[i].classList.add('on');
+  if(pvs[i])pvs[i].classList.add('on');
+}
+items.forEach(it=>{
+  it.addEventListener('mouseenter',()=>selectArch(+it.dataset.i));
+  it.addEventListener('click',()=>selectArch(+it.dataset.i));
+});
+
+/* Bento mouse spotlight */
+$$('.cell:not(.cta)').forEach(c=>{
+  c.addEventListener('pointermove',e=>{
+    const r=c.getBoundingClientRect();
+    c.style.setProperty('--mx',(e.clientX-r.left)+'px');
+    c.style.setProperty('--my',(e.clientY-r.top)+'px');
+  });
+});
+
+/* Inertial Smooth Scroll (Low-sensitivity weighted glide matching reference) */
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cols=$$('.col'),heroBgWrap=$('#heroBgWrap'),wm=$('#wm');
+let targetY=window.scrollY,smoothY=window.scrollY,lastSetY=window.scrollY,wheelDriven=false,scrollVel=0,lastNow=performance.now();
+
+function maxScroll(){return Math.max(0,document.documentElement.scrollHeight-innerHeight)}
+function smoothScrollTo(y){
+  if(reduceMotion){window.scrollTo(0,y);return}
+  targetY=Math.max(0,Math.min(maxScroll(),y));
+  wheelDriven=true;
+}
+
+if(!reduceMotion){
+  addEventListener('wheel',e=>{
+    if(dr.classList.contains('open'))return;
+    e.preventDefault();
+    const mult=e.deltaMode===1?32:e.deltaMode===2?innerHeight:1;
+    const rawDelta=e.deltaY*mult;
+    /* Low sensitivity multiplier so wheel & trackpad glide slowly like Framer Lenis */
+    const sensitivity=Math.abs(rawDelta)>=80?.42:.55;
+    targetY=Math.max(0,Math.min(maxScroll(),targetY+rawDelta*sensitivity));
+    wheelDriven=true;
+  },{passive:false});
+
+  addEventListener('scroll',()=>{
+    if(!wheelDriven||Math.abs(window.scrollY-lastSetY)>6){
+      targetY=window.scrollY;smoothY=window.scrollY;lastSetY=window.scrollY;wheelDriven=false;scrollVel=0;
+    }
+  },{passive:true});
+}
+
+$$('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const id=a.getAttribute('href').slice(1);
+    const el=id?document.getElementById(id):null;
+    if(el){
+      e.preventDefault();
+      setMenu(false);
+      smoothScrollTo(el.getBoundingClientRect().top+window.scrollY);
+    }
+  });
+});
+
+/* 3D Perspective Lanyard Rope + Card Spring Physics */
+const cv=$('#strap'),cx=cv.getContext('2d'),badge=$('#badge'),badgeGlare=$('#badgeGlare'),hero=$('.hero');
+let P=[],N=12,seg=16,D=150,cw=235,drag=false,gx=0,gy=0,mouse={x:0,y:0};
+let tilt={rx:0,ry:0},hoverTilt={x:0,y:0};
+
+function initRope(){
+  const W=hero.clientWidth,H=hero.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  cw=Math.min(W*.22,H*.34,300);hero.style.setProperty('--cw',cw+'px');
+  D=cw*1.42*.5;seg=H*.23/N;
+  P=[];const ax=W*.5;
+  for(let i=0;i<=N+1;i++){
+    const y=-22+(i<=N?i*seg:N*seg+D);
+    const x=ax+Math.max(0,i-4)*7;
+    P.push({x,y,ox:x-(i>4?4.5:0),oy:y,m:i==N+1?3.2:1});
+  }
+}
+
+function step(){
+  const W=hero.clientWidth,last=P.length-1;
+  const scrollKick=Math.max(-1.6,Math.min(1.6,scrollVel*.014));
+  for(let i=1;i<P.length;i++){
+    const p=P[i];
+    if(drag&&i==last)continue;
+    const vx=(p.x-p.ox)*.991,vy=(p.y-p.oy)*.991;
+    p.ox=p.x;p.oy=p.y;
+    p.x+=vx+scrollKick*(i/last)*.18;
+    p.y+=vy+.56;
+  }
+  if(drag){
+    const c=P[last];
+    const prevX=c.x,prevY=c.y;
+    c.x=mouse.x-gx;c.y=mouse.y-gy;
+    c.ox=c.x-(c.x-prevX)*.45;c.oy=c.y-(c.y-prevY)*.45;
+  }
+  for(let k=0;k<15;k++){
+    P[0].x=W*.5;P[0].y=-22;
+    for(let i=0;i<last;i++){
+      const a=P[i],b=P[i+1],L=i<N?seg:D;
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1e-4,df=(d-L)/d;
+      const wa=i==0?0:1/a.m,wb=(drag&&i+1==last)?0:1/b.m,ws=(wa+wb)||1;
+      a.x+=dx*df*wa/ws;a.y+=dy*df*wa/ws;
+      b.x-=dx*df*wb/ws;b.y-=dy*df*wb/ws;
+    }
+  }
+  const c=P[last];
+  const cardVx=c.x-c.ox,cardVy=c.y-c.oy;
+  const targetRy=Math.max(-28,Math.min(28,cardVx*2.2+hoverTilt.x*11));
+  const targetRx=Math.max(-18,Math.min(18,-cardVy*1.4+hoverTilt.y*10));
+  tilt.rx+=(targetRx-tilt.rx)*.16;
+  tilt.ry+=(targetRy-tilt.ry)*.16;
+}
+
+function draw(){
+  const W=hero.clientWidth,H=hero.clientHeight;
+  cx.clearRect(0,0,W,H);
+  const s=cw/235,wd=25*s;
+  const t=P[N],c=P[N+1],ang=Math.atan2(c.x-t.x,c.y-t.y),ch=cw*1.42;
+  const twist=ang*1.65+tilt.ry*.035;
+
+  const pts=[];
+  for(let i=0;i<=N;i++){
+    const a=P[Math.max(0,i-1)],b=P[Math.min(N,i+1)];
+    const tx=b.x-a.x,ty=b.y-a.y,len=Math.hypot(tx,ty)||1;
+    const nx=-ty/len,ny=tx/len;
+    const u=i/N;
+    const w3d=wd*Math.max(.36,Math.abs(Math.cos(twist*u*1.15)))*.5;
+    pts.push({x:P[i].x,y:P[i].y,nx,ny,w:w3d,lit:Math.sin(twist*u*1.15)});
+  }
+
+  for(let i=0;i<pts.length-1;i++){
+    const p=pts[i],q=pts[i+1];
+    cx.beginPath();
+    cx.moveTo(p.x-p.nx*p.w,p.y-p.ny*p.w);
+    cx.lineTo(p.x+p.nx*p.w,p.y+p.ny*p.w);
+    cx.lineTo(q.x+q.nx*q.w,q.y+q.ny*q.w);
+    cx.lineTo(q.x-q.nx*q.w,q.y-q.ny*q.w);
+    cx.closePath();
+    const g=cx.createLinearGradient(p.x-p.nx*p.w,p.y-p.ny*p.w,p.x+p.nx*p.w,p.y+p.ny*p.w);
+    const shade=Math.round(Math.abs(p.lit)*55);
+    g.addColorStop(0,`rgb(${160-shade},10,10)`);
+    g.addColorStop(.5,`rgb(${245-Math.round(shade*.5)},18,18)`);
+    g.addColorStop(1,`rgb(${140-shade},8,8)`);
+    cx.fillStyle=g;
+    cx.fill();
+  }
+
+  /* Well-spaced PARTH labels strictly above the metallic clasp */
+  cx.fillStyle='rgba(255,255,255,.94)';
+  cx.font=`500 ${9.5*s}px "Geist Mono",monospace`;
+  cx.textAlign='center';cx.textBaseline='middle';
+  [3,6,9].forEach(i=>{
+    if(i>=N)return;
+    const a=P[i],b=P[i+1];
+    const segAng=Math.atan2(b.y-a.y,b.x-a.x);
+    const scaleW=Math.max(.38,Math.abs(Math.cos(twist*(i/N))));
+    cx.save();
+    cx.translate((a.x+b.x)/2,(a.y+b.y)/2);
+    cx.rotate(segAng);
+    cx.scale(1,scaleW);
+    cx.fillText('PARTH',0,0);
+    cx.restore();
+  });
+
+  /* 3D Gunmetal Swivel Clasp + Keyring */
+  cx.save();cx.translate(t.x,t.y);cx.rotate(-ang);
+  const mg=cx.createLinearGradient(-10*s,0,10*s,0);
+  mg.addColorStop(0,'#060606');mg.addColorStop(.35,'#3a3a3a');mg.addColorStop(.65,'#141414');mg.addColorStop(1,'#040404');
+  cx.fillStyle=mg;cx.beginPath();cx.roundRect(-10*s,-5*s,20*s,22*s,4*s);cx.fill();
+  cx.strokeStyle='#5a5a5a';cx.lineWidth=1.8*s;cx.beginPath();cx.arc(0,22*s,8.5*s,0,Math.PI*2);cx.stroke();
+  cx.fillStyle='#080808';cx.beginPath();cx.roundRect(-5*s,16*s,10*s,12*s,3*s);cx.fill();
+  cx.restore();
+
+  badge.style.transformOrigin=`${cw/2}px ${ch*.035}px`;
+  badge.style.transform=`translate3d(${t.x-cw/2}px,${t.y+18*s-ch*.035}px,0) perspective(1000px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) rotateZ(${(-ang*57.2958).toFixed(2)}deg)`;
+  badgeGlare.style.setProperty('--gx',(50-tilt.ry*1.4)+'%');
+  badgeGlare.style.setProperty('--gy',(30+tilt.rx*1.5)+'%');
+}
+
+function updateScrollFX(){
+  const vh=innerHeight;
+  const heroProgress=Math.min(1.1,Math.max(0,smoothY/vh));
+  heroBgWrap.style.transform=`scale(${1+heroProgress*.07}) translateY(${heroProgress*32}px)`;
+  heroBgWrap.style.opacity=String(Math.max(.18,1-heroProgress*.75));
+  wm.style.transform=`translateY(${heroProgress*38}px)`;
+
+  const skew=Math.max(-1.6,Math.min(1.6,scrollVel*.055));
+  cols.forEach(c=>{
+    const r=c.parentElement.getBoundingClientRect();
+    const p=(r.top+r.height/2-vh/2);
+    c.style.transform=`translate3d(0,${(p*parseFloat(c.dataset.s)*2.2).toFixed(1)}px,0) skewY(${skew.toFixed(2)}deg)`;
+  });
+}
+
+function tick(now){
+  const dt=Math.min(.05,Math.max(.001,((now||performance.now())-lastNow)/1000));
+  lastNow=now||performance.now();
+  if(wheelDriven){
+    const prev=smoothY;
+    const alpha=1-Math.exp(-3.2*dt);
+    smoothY+=(targetY-smoothY)*alpha;
+    scrollVel=smoothY-prev;
+    if(Math.abs(targetY-smoothY)<.12){
+      smoothY=targetY;wheelDriven=false;scrollVel=0;
+    }
+    lastSetY=smoothY;
+    window.scrollTo({top:smoothY,behavior:'instant'});
+  }else{
+    scrollVel*=.88;
+  }
+  updateScrollFX();
+  step();
+  draw();
+  requestAnimationFrame(tick);
+}
+
+const pos=e=>{const r=hero.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+badge.addEventListener('pointerdown',e=>{
+  drag=true;badge.classList.add('drag');badge.setPointerCapture(e.pointerId);
+  mouse=pos(e);const c=P[P.length-1];gx=mouse.x-c.x;gy=mouse.y-c.y;e.preventDefault();
+});
+badge.addEventListener('pointermove',e=>{
+  if(drag){mouse=pos(e);return}
+  const r=badge.getBoundingClientRect();
+  hoverTilt.x=((e.clientX-r.left)/r.width-.5)*2;
+  hoverTilt.y=((e.clientY-r.top)/r.height-.5)*2;
+});
+badge.addEventListener('pointerleave',()=>{hoverTilt.x=0;hoverTilt.y=0});
+const up=()=>{drag=false;badge.classList.remove('drag')};
+badge.addEventListener('pointerup',up);badge.addEventListener('pointercancel',up);
+
+addEventListener('resize',()=>{fit();initRope()});
+document.fonts.ready.then(()=>{fit();initRope()});
+fit();initRope();updateScrollFX();tick();
+</script>
+</body>
+</html>

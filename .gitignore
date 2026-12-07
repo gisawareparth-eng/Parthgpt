@@ -1,0 +1,23 @@
+# Python environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local data, tokenizers, and training artifacts
+data/
+checkpoints/
+tokenizer_out/
+work/
+merge_work/
+*.bin
+*.pt
+*.safetensors
+*.gguf
+
+# Secrets & OS files
+.env
+.DS_Store
+Thumbs.db
